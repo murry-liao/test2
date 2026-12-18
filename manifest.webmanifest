@@ -1,16 +1,16 @@
 {
   "id": "./",
-  "name": "牛牛审车",
-  "short_name": "牛牛审车",
+  "name": "水豚噜噜审车",
+  "short_name": "水豚噜噜审车",
   "description": "登记车辆审车业务，查看完成进度和金额统计。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#f5f6f2",
-  "background_color": "#f5f6f2",
+  "theme_color": "#fff7e8",
+  "background_color": "#fff7e8",
   "icons": [
-    { "src": "./icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "./icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "./icons/lulu-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/lulu-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

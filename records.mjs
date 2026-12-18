@@ -85,10 +85,10 @@ export function decodeBackup(json) {
   try {
     backup = JSON.parse(json);
   } catch {
-    throw new Error("无法读取备份文件，请选择牛牛审车导出的 JSON 文件。");
+    throw new Error("无法读取备份文件，请选择本应用导出的 JSON 文件。");
   }
   if (backup?.format !== backupFormat || backup.version !== backupVersion || !Array.isArray(backup.records)) {
-    throw new Error("备份格式有误，请选择牛牛审车导出的 JSON 文件。");
+    throw new Error("备份格式有误，请选择本应用导出的 JSON 文件。");
   }
   const ids = new Set();
   let total = 0;

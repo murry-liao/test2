@@ -1,9 +1,9 @@
 const cachePrefix = "niuniu-inspection-";
-const cacheName = cachePrefix + "v3";
+const cacheName = cachePrefix + "v4";
 const base = new URL("./", self.location.href);
 const assets = [
   "./", "index.html", "style.css", "app.mjs", "records.mjs", "manifest.webmanifest",
-  "icons/app-192.png", "icons/app-512.png", "icons/apple-touch-icon.png",
+  "icons/lulu-192.png", "icons/lulu-512.png", "icons/lulu-apple.png",
 ].map((file) => new URL(file, base).href);
 
 self.addEventListener("install", (event) => {
