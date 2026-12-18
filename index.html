@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff7e8">
-  <meta name="description" content="登记车辆审车业务，查看完成进度和金额统计。">
+  <meta name="description" content="登记车辆审车业务，查看完成进度及营收、成本和利润统计。">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="水豚噜噜审车">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -43,17 +43,21 @@
       </div>
       <div class="metrics">
         <button type="button" class="metric metric-total" data-metric="all">
-          <span class="metric-label">登记总额 <span aria-hidden="true">↗</span></span>
+          <span class="metric-label">总营收 <span aria-hidden="true">↗</span></span>
           <span class="metric-value" data-amount>¥0.00</span>
           <span class="metric-count" data-count>登记 0 笔</span>
+          <span class="metric-financials">
+            <span>总成本<strong id="total-cost">¥0.00</strong></span>
+            <span>总利润<strong id="total-profit">¥0.00</strong></span>
+          </span>
         </button>
         <button type="button" class="metric" data-metric="completed">
-          <span class="metric-label"><i class="metric-dot completed" aria-hidden="true"></i>已完成 <span aria-hidden="true">↗</span></span>
+          <span class="metric-label"><i class="metric-dot completed" aria-hidden="true"></i>已完成营收 <span aria-hidden="true">↗</span></span>
           <span class="metric-value" data-amount>¥0.00</span>
           <span class="metric-count" data-count>0 笔</span>
         </button>
         <button type="button" class="metric" data-metric="pending">
-          <span class="metric-label"><i class="metric-dot pending" aria-hidden="true"></i>待完成 <span aria-hidden="true">↗</span></span>
+          <span class="metric-label"><i class="metric-dot pending" aria-hidden="true"></i>待完成营收 <span aria-hidden="true">↗</span></span>
           <span class="metric-value" data-amount>¥0.00</span>
           <span class="metric-count" data-count>0 笔</span>
         </button>
@@ -109,7 +113,7 @@
         <button type="button" class="period-chip" id="clear-period"></button>
       </div>
       <div class="record-columns" id="record-columns" aria-hidden="true" hidden>
-        <span>车辆号牌</span><span>姓名</span><span>业务日期</span><span>价格</span><span>状态</span>
+        <span>车辆号牌</span><span>姓名</span><span>业务日期</span><span>营收</span><span>成本</span><span>利润</span><span>状态</span>
       </div>
       <ul class="record-list" id="record-list" aria-label="审车记录"></ul>
       <div class="empty" id="empty" hidden>
@@ -130,8 +134,13 @@
       <div class="field-grid">
         <label class="field">车辆号牌<input id="plate" required maxlength="16" placeholder="如 粤B12345" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <label class="field">姓名<input id="name" required maxlength="40" placeholder="输入姓名" autocomplete="off"></label>
-        <label class="field">价格（元）<input id="price" required inputmode="decimal" maxlength="11" placeholder="0.00" autocomplete="off"></label>
-        <label class="field">业务日期<input id="business-date" type="date" required min="1900-01-01" max="9999-12-31"></label>
+        <label class="field">营收（元）<input id="revenue" required inputmode="decimal" maxlength="11" placeholder="0.00" autocomplete="off"></label>
+        <label class="field">成本（元，选填）<input id="cost" inputmode="decimal" maxlength="11" placeholder="0.00" autocomplete="off"></label>
+        <div class="profit-preview field-wide">
+          <label for="profit-preview">利润</label>
+          <output id="profit-preview" for="revenue cost">—</output>
+        </div>
+        <label class="field field-wide">业务日期<input id="business-date" type="date" required min="1900-01-01" max="9999-12-31"></label>
         <label class="field field-wide">备注（选填）<textarea id="note" rows="3" placeholder="输入备注"></textarea></label>
       </div>
       <label class="completion-field"><input type="checkbox" id="completed"> 已完成</label>

@@ -1,7 +1,7 @@
 export const storageKey = "niuniu-inspection-v1";
 const backupFormat = "niuniu-inspection";
-const backupVersion = 1;
-const maxPrice = 9_999_999_999;
+const backupVersion = 2;
+const maxAmount = 9_999_999_999;
 const moneyFormatter = new Intl.NumberFormat("zh-CN", {
   style: "currency",
   currency: "CNY",
@@ -15,20 +15,29 @@ export function dateKey(date = new Date()) {
 }
 
 export function formatAmount(cents) {
-  const yuan = Math.trunc(cents / 100);
-  const fraction = String(cents % 100).padStart(2, "0");
-  return moneyFormatter.formatToParts(yuan)
+  const magnitude = Math.abs(cents);
+  const yuan = Math.trunc(magnitude / 100);
+  const fraction = String(magnitude % 100).padStart(2, "0");
+  const formatted = moneyFormatter.formatToParts(yuan)
     .map((part) => part.type === "fraction" ? fraction : part.value)
     .join("");
+  return cents < 0 ? `-${formatted}` : formatted;
 }
 
-export function parseAmount(value) {
+function parseAmount(value, label) {
   const input = value.trim();
   if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(input)) {
-    throw new Error("请输入有效的价格，最多保留两位小数。");
+    throw new Error(`请输入有效的${label}，最多保留两位小数。`);
   }
   const [whole, fraction = ""] = input.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+export function parseRecordAmounts(revenue, cost) {
+  return {
+    amount: parseAmount(revenue, "营收"),
+    cost: parseAmount(cost.trim() || "0", "成本"),
+  };
 }
 
 export function normalizePlate(value) {
@@ -58,25 +67,43 @@ export function makeRecord(fields, existing, today) {
     id: existing?.id ?? crypto.randomUUID(),
     plate,
     name,
-    amount: parseAmount(fields.price),
+    ...parseRecordAmounts(fields.revenue, fields.cost),
     businessDate: fields.businessDate,
     completedOn: fields.completed ? existing?.completedOn ?? today : null,
     note: (fields.note ?? "").trim(),
   };
 }
 
-function validRecord(record) {
+function validRecord(record, legacy) {
   if (record === null || typeof record !== "object") return false;
-  const { id, plate, name, amount, businessDate, completedOn, note } = record;
+  const { id, plate, name, amount, cost, businessDate, completedOn, note } = record;
   return typeof id === "string" && id.length > 0 && id.length <= 64
     && typeof plate === "string" && plate.length > 0 && plate.length <= 16 && plate === normalizePlate(plate)
     && typeof name === "string" && name.length > 0 && name.length <= 40 && name === name.trim()
-    && Number.isSafeInteger(amount) && amount >= 0 && amount <= maxPrice
+    && validAmount(amount)
+    && (validAmount(cost) || (legacy && cost === undefined))
     && validDate(businessDate) && (completedOn === null || validDate(completedOn))
     && (note === undefined || typeof note === "string");
 }
 
+function validAmount(amount) {
+  return Number.isSafeInteger(amount) && amount >= 0 && amount <= maxAmount;
+}
+
+function validateTotals(records) {
+  let revenue = 0;
+  let cost = 0;
+  for (const record of records) {
+    revenue += record.amount;
+    cost += record.cost;
+  }
+  if (!Number.isSafeInteger(revenue) || !Number.isSafeInteger(cost)) {
+    throw new Error("营收或成本合计超出支持范围。");
+  }
+}
+
 export function encodeBackup(records) {
+  validateTotals(records);
   return JSON.stringify({ format: backupFormat, version: backupVersion, records }, null, 2);
 }
 
@@ -87,21 +114,21 @@ export function decodeBackup(json) {
   } catch {
     throw new Error("无法读取备份文件，请选择本应用导出的 JSON 文件。");
   }
-  if (backup?.format !== backupFormat || backup.version !== backupVersion || !Array.isArray(backup.records)) {
+  const legacy = backup?.version === 1;
+  if (backup?.format !== backupFormat || (!legacy && backup.version !== backupVersion) || !Array.isArray(backup.records)) {
     throw new Error("备份格式有误，请选择本应用导出的 JSON 文件。");
   }
   const ids = new Set();
-  let total = 0;
-  return backup.records.map((record, index) => {
-    if (!validRecord(record) || ids.has(record.id)) {
+  const records = backup.records.map((record, index) => {
+    if (!validRecord(record, legacy) || ids.has(record.id)) {
       throw new Error(`备份中的第 ${index + 1} 笔记录有误或重复。`);
     }
     ids.add(record.id);
-    total += record.amount;
-    if (!Number.isSafeInteger(total)) throw new Error("备份中的价格合计超出支持范围。");
-    const { id, plate, name, amount, businessDate, completedOn, note } = record;
-    return { id, plate, name, amount, businessDate, completedOn, note: note ?? "" };
+    const { id, plate, name, amount, cost, businessDate, completedOn, note } = record;
+    return { id, plate, name, amount, cost: cost ?? 0, businessDate, completedOn, note: note ?? "" };
   });
+  validateTotals(records);
+  return records;
 }
 
 export function inPeriod(record, period, today) {
@@ -112,7 +139,7 @@ export function inPeriod(record, period, today) {
 
 export function summarize(records, period, today) {
   const result = {
-    all: { count: 0, amount: 0 },
+    all: { count: 0, amount: 0, cost: 0 },
     completed: { count: 0, amount: 0 },
     pending: { count: 0, amount: 0 },
   };
@@ -123,6 +150,7 @@ export function summarize(records, period, today) {
     result[status].amount += record.amount;
     result.all.count += 1;
     result.all.amount += record.amount;
+    result.all.cost += record.cost;
   }
   return result;
 }

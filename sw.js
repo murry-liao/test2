@@ -1,5 +1,5 @@
 const cachePrefix = "niuniu-inspection-";
-const cacheName = cachePrefix + "v4";
+const cacheName = cachePrefix + "v5";
 const base = new URL("./", self.location.href);
 const assets = [
   "./", "index.html", "style.css", "app.mjs", "records.mjs", "manifest.webmanifest",

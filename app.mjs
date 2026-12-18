@@ -1,11 +1,13 @@
 import {
-  dateKey, decodeBackup, encodeBackup, formatAmount, makeRecord,
+  dateKey, decodeBackup, encodeBackup, formatAmount, makeRecord, parseRecordAmounts,
   recentRegistrations, selectRecords, storageKey, summarize,
 } from "./records.mjs";
 
 const byId = (id) => document.getElementById(id);
 const editor = byId("editor");
 const editorForm = byId("record-form");
+const revenueInput = byId("revenue");
+const costInput = byId("cost");
 const backupDialog = byId("backup");
 const confirmDialog = byId("confirm");
 const search = byId("search");
@@ -63,8 +65,9 @@ async function changeRecords(change, { restore = false } = {}) {
       }
     }
     const updated = change(current);
+    const payload = encodeBackup(updated);
     try {
-      localStorage.setItem(storageKey, encodeBackup(updated));
+      localStorage.setItem(storageKey, payload);
     } catch {
       throw new Error("保存失败，请检查浏览器的可用储存空间。");
     }
@@ -116,6 +119,11 @@ function renderStatistics() {
     card.querySelector("[data-count]").textContent = storageError ? "数据无法读取" : `${prefix}${count} 笔`;
     card.disabled = Boolean(storageError);
   }
+  const profit = totals.all.amount - totals.all.cost;
+  byId("total-cost").textContent = storageError ? "—" : formatAmount(totals.all.cost);
+  const profitTotal = byId("total-profit");
+  profitTotal.textContent = storageError ? "—" : formatAmount(profit);
+  profitTotal.dataset.loss = String(!storageError && profit < 0);
   if (!storageError) renderCompletionChart(totals);
 }
 
@@ -193,19 +201,28 @@ function recordRow(record) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "record-main";
-  button.setAttribute("aria-label", `编辑 ${record.plate} ${record.name}`);
   const complete = Boolean(record.completedOn);
+  const status = complete ? "已完成" : "待完成";
+  const revenue = formatAmount(record.amount);
+  const cost = formatAmount(record.cost);
+  const profit = record.amount - record.cost;
+  const profitLabel = formatAmount(profit);
+  button.setAttribute("aria-label", `编辑 ${record.plate} ${record.name}，${record.businessDate}，营收 ${revenue}，成本 ${cost}，利润 ${profitLabel}，${status}`);
   const cells = [
     ["plate", record.plate],
     ["customer", record.name],
     ["business-date", record.businessDate],
-    ["price", formatAmount(record.amount)],
-    [`badge ${complete ? "completed" : "pending"}`, complete ? "已完成" : "待完成"],
+    ["row-money", revenue, "营收"],
+    ["row-money", cost, "成本"],
+    ["row-money", profitLabel, "利润", profit < 0],
+    [`badge ${complete ? "completed" : "pending"}`, status],
   ];
-  for (const [className, value] of cells) {
+  for (const [className, value, label, loss] of cells) {
     const cell = document.createElement("span");
     cell.className = className;
     cell.textContent = value;
+    if (label) cell.dataset.label = label;
+    if (loss) cell.dataset.loss = "true";
     button.append(cell);
   }
   button.addEventListener("click", () => openEditor(record));
@@ -243,7 +260,9 @@ function openEditor(record) {
   byId("editor-title").textContent = record ? "编辑记录" : "新增记录";
   byId("plate").value = record?.plate ?? "";
   byId("name").value = record?.name ?? "";
-  byId("price").value = record ? (record.amount / 100).toFixed(2) : "";
+  revenueInput.value = record ? (record.amount / 100).toFixed(2) : "";
+  costInput.value = record?.cost ? (record.cost / 100).toFixed(2) : "";
+  updateProfitPreview();
   byId("business-date").value = record?.businessDate ?? dateKey();
   byId("note").value = record?.note ?? "";
   byId("completed").checked = Boolean(record?.completedOn);
@@ -252,6 +271,19 @@ function openEditor(record) {
   showMessage(byId("editor-error"), "");
   byId("delete-record").hidden = !record;
   editor.showModal();
+}
+
+function updateProfitPreview() {
+  const preview = byId("profit-preview");
+  try {
+    const { amount, cost } = parseRecordAmounts(revenueInput.value, costInput.value);
+    const profit = amount - cost;
+    preview.value = formatAmount(profit);
+    preview.dataset.loss = String(profit < 0);
+  } catch {
+    preview.value = "—";
+    preview.dataset.loss = "false";
+  }
 }
 
 function askConfirmation({ title, message, label, run }) {
@@ -307,6 +339,8 @@ byId("reset-filters").addEventListener("click", () => {
 });
 
 byId("add-record").addEventListener("click", () => openEditor(null));
+revenueInput.addEventListener("input", updateProfitPreview);
+costInput.addEventListener("input", updateProfitPreview);
 byId("completed").addEventListener("change", (event) => {
   const completedOn = editingRecord?.completedOn;
   showMessage(byId("completion-date"), completedOn && event.target.checked ? `完成日期 ${completedOn}` : "");
@@ -321,7 +355,8 @@ editorForm.addEventListener("submit", async (event) => {
     const record = makeRecord({
       plate: byId("plate").value,
       name: byId("name").value,
-      price: byId("price").value,
+      revenue: revenueInput.value,
+      cost: costInput.value,
       businessDate: byId("business-date").value,
       completed: byId("completed").checked,
       note: byId("note").value,

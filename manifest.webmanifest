@@ -2,7 +2,7 @@
   "id": "./",
   "name": "水豚噜噜审车",
   "short_name": "水豚噜噜审车",
-  "description": "登记车辆审车业务，查看完成进度和金额统计。",
+  "description": "登记车辆审车业务，查看完成进度及营收、成本和利润统计。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
